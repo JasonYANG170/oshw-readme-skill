@@ -4,6 +4,61 @@ English | **[中文](README.md)**
 
 An AI Skill for generating product showcase HTML pages for [OSHWHUB](https://oshwhub.com/) hardware open-source projects. Enables AI Agents to automatically create professional product introduction pages with feature details, hardware documentation, BOM tables, and 3D enclosure showcases.
 
+## Preparation Before Use
+
+Before using this Skill, please prepare the following files in your project folder:
+
+### 1. Image Files (place in `img/` folder)
+
+Name your images with **descriptive text** (in Chinese or English). The Skill automatically matches images to the corresponding page sections based on the text in the filename — no fixed naming convention required.
+
+Naming examples:
+```
+img/
+├── ESP32 Smart Car Front Render.png    → Auto-matched to Hero section
+├── Project Architecture Diagram.png    → Auto-matched to Composition section
+├── Bluetooth Remote Control Demo.png   → Auto-matched to Feature Details
+├── PCB Design Layout.png               → Auto-matched to Hardware Details
+├── Schematic Diagram.png               → Auto-matched to Hardware Details
+├── 3D Enclosure Front.png              → Auto-matched to 3D Shell section
+├── BOM Component List Screenshot.png   → Auto-matched to BOM section
+└── Pin Definition Diagram.png          → Auto-matched to Pin Description
+```
+
+> 💡 Naming tip: Use descriptive text that reflects the image content, such as "Product Main Photo", "PCB Layout", "Feature Demo", etc.
+
+### 2. Source Code (place in `code/` folder)
+
+Place your project source code files in the `code/` folder. The Skill will automatically read the source structure and generate a directory tree and key file descriptions in the "Source Code" module.
+
+```
+code/
+├── src/
+│   ├── main.cpp
+│   └── config.h
+├── platformio.ini
+└── README.md
+```
+
+### 3. EasyEDA Export Files (place in `SRC/` folder)
+
+If your project has a schematic and PCB, export the following files from EasyEDA and place them in the `SRC/` folder:
+
+- **BOM Table**: EasyEDA → Schematic → Export BOM (`.csv` or `.xlsx` format)
+- **Netlist File**: EasyEDA → PCB → Export Netlist (`.enet` format, EasyEDA proprietary JSON netlist)
+
+The Skill will automatically read the BOM file and generate a component list table on the page.
+
+```
+SRC/
+├── BOM_ProjectName.csv
+└── Netlist_ProjectName.enet
+```
+
+### 4. After Preparation
+
+Launch the AI Agent in your project root directory, load the Skill, and start generating the showcase page. The Skill will automatically scan the above folders, read and process all prepared files.
+
 ## Features
 
 - Professional product showcase UI design with inline CSS styles

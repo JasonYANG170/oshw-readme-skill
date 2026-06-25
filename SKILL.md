@@ -33,62 +33,114 @@ AI Skill for generating beautiful product showcase HTML pages for OSHWHUB hardwa
 1. **Body content only** — Generate only the HTML content that goes inside `<body>`. No `<!DOCTYPE>`, `<html>`, `<head>`, or `<body>` tags
 2. **No `<style>` or `<script>` tags** — All styling must be inline `style=""` attributes
 3. **No blank lines** — Output must be continuous HTML with no empty lines between elements
-4. **Image placeholders** — For every image location, insert an `<img>` tag with `src="img/filename.png"` and list all required images for the user to prepare
-5. **Image folder** — Create an `img/` folder in the project directory for user images
-6. **Code folder** — Ask user to place project source code in a `code/` folder for source code introduction generation
-7. **Project capabilities inquiry** — Ask user whether the project has: schematic, PCB, code, 3D shell. If schematic and PCB exist, provide LCEDA netlist and BOM in `SRC/` folder
+4. **Image matching by filename** — Scan the `img/` folder and match images to sections based on descriptive text in filenames. No fixed naming convention required
+5. **Read before generate** — Must read user's source code (`code/`), BOM table and netlist (`SRC/`) before generating the page
+6. **Section-by-section HTML** — Do NOT generate the entire HTML at once. Generate and write each section individually to `index.html`
+7. **Project capabilities inquiry** — Auto-infer project capabilities from scanned files. Only ask the user to confirm uncertain items
 
 ## Workflow
 
-### Step 1: Gather Project Information
+### Step 1: Scan and Read User Files (Must execute first)
 
-Ask the user the following questions using AskUserQuestion:
+Before collecting information or generating the page, **you must scan and read the user's prepared files first**:
+
+1. **Scan `img/` folder**: Use Glob to list all image files under `img/` (`*.png`, `*.jpg`, `*.jpeg`, `*.gif`, `*.webp`, `*.svg`)
+2. **Read `code/` folder**: Use Glob and Read to scan source file structure under `code/`, read key file contents (e.g., `main.cpp`, `main.ino`, `config.h`, `platformio.ini`, `CMakeLists.txt`, etc.)
+3. **Read BOM in `SRC/` folder**: Use Glob to find BOM files under `SRC/` (`*BOM*`, `*bom*`, `.csv` or `.xlsx`), use Read to parse content into table data
+4. **Read netlist in `SRC/` folder**: Use Glob to find netlist files (`*.enet`), use Read to parse the JSON content. EasyEDA netlist files use `.enet` suffix and are in JSON format
+
+> ⚠️ If a folder does not exist, skip the corresponding step. Never assume files exist — always scan first.
+
+### Step 2: Match Images by Filename Description
+
+Match images found in `img/` to page sections based on **descriptive text in filenames**. Use the following keyword matching rules:
+
+| Target Section | Filename Keywords (case-insensitive) |
+|---|---|
+| Hero | `hero`, `主图`, `渲染`, `产品`, `正面`, `效果图`, `展示`, `main`, `render`, `product`, `front` |
+| Composition | `composition`, `组成`, `架构`, `框图`, `模块图`, `系统`, `architecture`, `block`, `diagram`, `system` |
+| Feature Details | `feature`, `功能`, `特性`, `演示`, `效果`, `截图`, `蓝牙`, `WiFi`, `显示`, `遥控`, `传感`, `demo`, `bluetooth`, `display`, `remote`, `sensor` |
+| PCB Design | `pcb`, `PCB`, `布局`, `板图`, `设计图`, `layout` |
+| Schematic | `schematic`, `原理图`, `电路图`, `电路`, `circuit` |
+| 3D Shell Front | `3d`, `3D`, `外壳`, `壳体`, `正面`, `底壳`, `enclosure`, `shell`, `case`, `bottom` |
+| 3D Shell Back | `背面`, `顶壳`, `top`, `back` |
+| 3D Exploded | `爆炸`, `拆解`, `分解`, `exploded`, `assembly view` |
+| Assembly | `assembly`, `组装`, `装配`, `成品`, `实物`, `real`, `photo` |
+| Pin Definition | `pinout`, `引脚`, `接口`, `排针`, `pin` |
+| BOM Related | `bom`, `BOM`, `元器件`, `物料`, `清单`, `component` |
+
+**Matching logic**:
+- Iterate through each file in `img/`, check if the filename (without extension) contains any of the above keywords
+- Each file can only match one section; prioritize more specific keywords (e.g., "schematic" over "circuit")
+- Unmatched images are not used, but should be listed in the report for user confirmation
+- If multiple images match the same section, use the most recently modified file
+
+### Step 3: Gather Project Information
+
+Based on file content read in Step 1, collect remaining information via AskUserQuestion. **Do not ask again for information already obtained from files**:
 
 1. **Project name** — The display name of the project
 2. **Project subtitle** — A one-line description/tagline
-3. **Project type** — What kind of hardware project (e.g., development board, sensor module, IoT device)
-4. **Has schematic?** — Whether the project has a schematic design
-5. **Has PCB?** — Whether the project has a PCB design
-6. **Has code?** — Whether the project has firmware/software code
-7. **Has 3D shell?** — Whether the project has a 3D printed enclosure
-8. **Key features** — List of main features/modules (will be used for feature cards)
-9. **Main MCU/chip** — The primary microcontroller or chip used
-10. **BOM data** — Component list if available (or ask user to provide later)
+3. **Project type** — Hardware project type (e.g., development board, sensor module, IoT device, tool)
+4. **Has schematic?** — Whether the project has a schematic (auto-confirm if schematic image matched in `img/`)
+5. **Has PCB?** — Whether the project has a PCB (auto-confirm if PCB image matched in `img/`)
+6. **Has code?** — Whether the project has code (auto-confirm if source files found in `code/`)
+7. **Has 3D shell?** — Whether the project has a 3D shell (auto-confirm if 3D-related images matched in `img/`)
+8. **Key features** — List of main feature modules (can be inferred from source comments or file structure, still need user confirmation)
+9. **Main MCU/chip** — The primary microcontroller or chip (if inferable from source code, pre-fill and confirm)
+10. **BOM data** — If BOM already read from `SRC/`, use automatically; otherwise ask the user
 
-### Step 2: Create Directory Structure
+### Step 4: Create Directory Structure
 
 ```
 project-root/
-├── img/          # User places images here
-├── code/         # User places source code here
-├── SRC/          # LCEDA netlist and BOM files (if schematic+PCB)
+├── img/          # User has placed images here
+├── code/         # User has placed source code here
+├── SRC/          # EasyEDA netlist and BOM (if schematic+PCB)
 └── index.html    # Generated showcase page
 ```
 
-Create the `img/` and `code/` folders. If user confirms schematic+PCB, also create `SRC/` folder.
+Ensure `img/` and `code/` folders exist (create if not). If user confirms schematic+PCB, ensure `SRC/` folder exists.
 
-### Step 3: Determine Required Images
+### Step 5: Generate HTML Section by Section
 
-Based on project type and features, determine which images are needed. Common image slots:
+**Do NOT generate the entire HTML at once.** Follow the order below, generate each section individually and append to `index.html`:
 
-| Image ID | Filename | Description | When Needed |
-|---|---|---|---|
-| IMG_HERO | hero.png | Main product photo/renders | Always |
-| IMG_COMPOSITION | composition.png | Composition/block diagram | Always |
-| IMG_FEATURE_1 | feature_1.png | First feature screenshot/photo | Always |
-| IMG_FEATURE_2 | feature_2.png | Second feature screenshot/photo | If 2+ features |
-| IMG_FEATURE_3 | feature_3.png | Third feature screenshot/photo | If 3+ features |
-| IMG_PCB | pcb.png | PCB design screenshot | If has PCB |
-| IMG_SCHEMATIC | schematic.png | Schematic diagram | If has schematic |
-| IMG_3D_FRONT | 3d_front.png | 3D model front view | If has 3D shell |
-| IMG_3D_BACK | 3d_back.png | 3D model back view | If has 3D shell |
-| IMG_3D_EXPLODED | 3d_exploded.png | 3D exploded view | If has 3D shell |
-| IMG_ASSEMBLY | assembly.png | Assembly/real photo | If has 3D shell |
-| IMG_PINOUT | pinout.png | Pin definition diagram | If MCU project |
+#### Write Strategy
 
-### Step 4: Generate HTML
+1. Use Write tool to create `index.html`, write the outermost wrapper div opening tag
+2. For each section, use Edit tool to append that section's HTML to the end of the file
+3. Each section is generated independently, then written to the file
+4. After all sections are written, append the outer wrapper closing tag
 
-Use the template structure below to generate the HTML body content. Replace all `{{PLACEHOLDER}}` values with actual project data.
+#### Section Generation Order
+
+| Order | Section | Description |
+|------|---------|-------------|
+| 1 | Outer Wrapper Start | `<div style="color-scheme:light;font-family:...">` + `<div style="max-width:1100px;...">` |
+| 2 | Hero Section | Gradient background with project name and subtitle |
+| 3 | Composition/Overview | Project architecture overview |
+| 4 | Feature Details | Feature descriptions (generate each feature module as a sub-section) |
+| 5 | Hardware Details | Hardware documentation (if has PCB) |
+| 6 | 3D Shell | 3D shell showcase (if has 3D shell) |
+| 7 | BOM Table | Component list (generated from BOM data read from `SRC/`) |
+| 8 | Quick Start | Quick start guide (if has code) |
+| 9 | Source Code | Source code introduction (generated from structure read from `code/`) |
+| 10 | Related Links | Related resource links |
+| 11 | Outer Wrapper End | `</div></div>` |
+
+#### Section-by-Section Write Example
+
+```
+Step 5.1: Write outer wrapper opening tag → index.html
+Step 5.2: Generate Hero Section → Edit append to index.html
+Step 5.3: Generate Composition Section → Edit append to index.html
+Step 5.4: Generate Feature Section → Edit append to index.html (each feature module appended sequentially)
+...
+Step 5.N: Edit append outer wrapper closing tag
+```
+
+> ⚠️ When appending, ensure there are **no blank lines** between new content and existing content.
 
 ## HTML Template Structure
 
@@ -279,32 +331,47 @@ font-family: -apple-system, BlinkMacSystemFont, ...;
 
 ## Output Requirements
 
-1. The generated HTML must be a single continuous block with no blank lines
-2. All `style` attributes must use the exact syntax from the templates (no spaces after colons in shorthand properties)
-3. Every `<img>` tag must have `style="width:100%;border-radius:12px;margin-bottom:48px"` or similar appropriate styling
-4. The outermost wrapper must include `color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,`
-5. Section separators use `border-top:1px solid light-dark(#e2e8f0,#1e293b)`
+1. **Section-by-section writing** — Generate and write each section to `index.html` individually, one section at a time
+2. No blank lines between written HTML segments; the final result must be a continuous HTML block
+3. All `style` attributes must use the exact syntax from the templates (no spaces after colons in shorthand properties)
+4. Every `<img>` tag must have `style="width:100%;border-radius:12px;margin-bottom:48px"` or similar appropriate styling
+5. The outermost wrapper must include `color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,`
+6. Section separators use `border-top:1px solid light-dark(#e2e8f0,#1e293b)`
+7. **Image source** — `<img>` `src` must use the actual filename from `img/`, not placeholder names
 
 ## Example Usage
 
-User: "帮我生成一个开源项目的展示页面，项目名称是ESP32智能小车"
+User: "Generate a showcase page for my open-source project"
 
-1. Ask project details via AskUserQuestion
-2. Create `img/` and `code/` folders
-3. List required images with descriptions
-4. Generate HTML body content
-5. Write to `index.html`
-6. Provide image checklist to user
+### Execution Flow
 
-## Image Checklist Format
+1. **Scan files** — Use Glob to scan `img/`, `code/`, `SRC/` folders; Read to load key files
+2. **Match images** — Match images in `img/` to sections based on descriptive text in filenames
+3. **Collect info** — Based on read files, use AskUserQuestion to only ask for missing information
+4. **Generate section by section** — Generate HTML and write to `index.html` section by section:
+   - Write outer wrapper opening tag
+   - Generate and append each section (Hero → Composition → Features → Hardware → BOM → Quick Start → Source Code → Links)
+   - Write outer wrapper closing tag
+5. **Output summary** — Report to user which images were used, BOM data source, and which sections were generated
 
-After generating HTML, provide this checklist to the user:
+## Image Usage Report Format
+
+After generating HTML, provide a usage report to the user:
 
 ```
-请准备以下图片并放入 img/ 文件夹：
+This generation used the following resources:
 
-1. hero.png — 产品主图/渲染图（建议尺寸 1200×600）
-2. composition.png — 项目组成/架构图（建议尺寸 1200×400）
-3. feature_1.png — 功能截图1（建议尺寸 600×400）
-...
+[Matched and Used]
+✅ ESP32 Smart Car Front Render.png → Hero section
+✅ Project Architecture Diagram.png → Composition section
+✅ Bluetooth Remote Control Demo.png → Feature Details - Bluetooth Remote
+
+[Unmatched - Please Check Naming]
+⚠️ IMG_20240101.png — Unable to identify purpose, please rename with descriptive text
+
+[Missing Sections]
+❌ Hardware Details — No PCB/schematic images found
+❌ 3D Shell — No 3D shell images found
 ```
+
+> 💡 Unmatched images can be renamed and the Skill re-run. Matched images do not need changes.

@@ -68,40 +68,39 @@ background: linear-gradient(160deg, light-dark(#ffffff,#1e293b), light-dark(#f8f
 background: linear-gradient(135deg, var(--primary), var(--secondary))
 ```
 
-## 图片占位符规范
+## 图片匹配规范
 
-### 命名规则
+### 匹配规则
 
-| 图片类型 | 文件名格式 | 示例 |
-|----------|-----------|------|
-| 主图/渲染图 | `hero.png` | hero.png |
-| 组成图/架构图 | `composition.png` | composition.png |
-| 功能截图 | `feature_N.png` | feature_1.png, feature_2.png |
-| PCB 设计图 | `pcb.png` | pcb.png |
-| 原理图 | `schematic.png` | schematic.png |
-| 3D 正面 | `3d_front.png` | 3d_front.png |
-| 3D 背面 | `3d_back.png` | 3d_back.png |
-| 3D 爆炸图 | `3d_exploded.png` | 3d_exploded.png |
-| 组装效果 | `assembly.png` | assembly.png |
-| 引脚定义 | `pinout.png` | pinout.png |
-| 底壳 | `shell_bottom.png` | shell_bottom.png |
-| 顶壳 | `shell_top.png` | shell_top.png |
-| 按键帽 | `button_cap.png` | button_cap.png |
+**不要求用户按固定格式命名图片**。根据文件名中的文字描述自动匹配到对应 section：
 
-### 占位符 img 标签格式
+| 目标模块 | 文件名关键词（不区分大小写） |
+|----------|---------------------------|
+| Hero 主图 | `hero`, `主图`, `渲染`, `产品`, `正面`, `效果图`, `展示` |
+| 组成图 | `composition`, `组成`, `架构`, `框图`, `模块图`, `系统` |
+| 功能介绍 | `feature`, `功能`, `特性`, `演示`, `效果`, `截图`, `蓝牙`, `WiFi`, `显示`, `遥控`, `传感` |
+| PCB 设计图 | `pcb`, `PCB`, `布局`, `板图`, `设计图` |
+| 原理图 | `schematic`, `原理图`, `电路图`, `电路` |
+| 3D 外壳 | `3d`, `3D`, `外壳`, `壳体`, `正面`, `底壳`, `顶壳`, `爆炸`, `拆解` |
+| 组装效果 | `assembly`, `组装`, `装配`, `成品`, `实物` |
+| 引脚定义 | `pinout`, `引脚`, `接口`, `排针` |
+| BOM 相关 | `bom`, `BOM`, `元器件`, `物料`, `清单` |
+
+### img 标签格式
+
+使用实际匹配到的文件名（含中文/英文），不用占位符名称：
 
 ```html
-<img src="img/hero.png" style="width:100%;border-radius:12px;margin-bottom:48px" />
-<img src="img/feature_1.png" style="width:100%;border-radius:12px;margin-bottom:48px" />
-<img src="img/3d_front.png" style="width:100%;border-radius:12px;margin-bottom:48px" />
+<img src="img/ESP32智能小车正面渲染图.png" style="width:100%;border-radius:12px;margin-bottom:48px" />
+<img src="img/蓝牙遥控功能展示.jpg" style="width:100%;border-radius:12px;margin-bottom:48px" />
 ```
 
 ### 双图并排格式
 
 ```html
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-<img src="img/shell_bottom_1.png" style="width:100%;border-radius:12px" />
-<img src="img/shell_bottom_2.png" style="width:100%;border-radius:12px" />
+<img src="img/底壳3D渲染.png" style="width:100%;border-radius:12px" />
+<img src="img/顶壳3D渲染.png" style="width:100%;border-radius:12px" />
 </div>
 ```
 
@@ -117,76 +116,103 @@ background: linear-gradient(135deg, var(--primary), var(--secondary))
 
 ### SRC 文件夹说明
 
-当用户确认项目有原理图和 PCB 时，提示用户：
-- 将嘉立创EDA导出的网表文件放入 `SRC/` 文件夹
-- 将嘉立创EDA导出的 BOM 文件放入 `SRC/` 文件夹
-- 文件格式通常为 `.csv` 或 `.xlsx`
+当用户确认项目有原理图和 PCB 时：
+- 提示用户将嘉立创EDA导出的网表和 BOM 文件放入 `SRC/` 文件夹
+- 网表格式为 `.enet`（嘉立创EDA专用 JSON 网表），BOM 格式为 `.csv` 或 `.xlsx`
+- **自动读取**：使用 Glob 查找 `SRC/` 下的 BOM 文件（匹配 `*BOM*`, `*bom*`），使用 Read 读取内容
+- **自动解析**：将 BOM CSV/XLSX 数据解析为表格，直接用于生成 BOM section
+- 网表文件仅确认存在，不在页面中展示
 
 ## 交互式信息收集流程
 
-使用 AskUserQuestion 工具收集信息时，按以下顺序提问：
+使用 AskUserQuestion 工具收集信息时，**先完成文件扫描**，再基于扫描结果提问：
 
-### 第一轮问题（必填）
+### 前置步骤（必须先执行）
+
+1. 使用 Glob 扫描 `img/` 文件夹，列出所有图片
+2. 使用 Read 读取 `code/` 中的关键源码文件
+3. 使用 Read 读取 `SRC/` 中的 BOM 文件（.csv/.xlsx）和网表文件（.enet）
+4. 根据图片文件名关键词匹配图片到 section
+
+### 第一轮问题（必填，仅询问文件扫描无法获取的信息）
 
 1. 项目名称（文本输入）
 2. 项目简介/一句话描述（文本输入）
 3. 项目类型（单选：开发板/传感器模块/IoT设备/工具设备/其他）
 
-### 第二轮问题（能力确认）
+### 第二轮问题（基于扫描结果确认）
 
 4. 项目包含哪些内容（多选：原理图/PCB/代码/3D外壳）
+   - **预填已确认项**：如果 `img/` 中已匹配到原理图/PCB/3D 图片，或 `code/` 中已有源码，自动勾选对应选项
 
-### 第三轮问题（根据能力确认结果）
+### 第三轮问题（仅询问无法自动推断的信息）
 
-5. 如果有代码：主控芯片是什么（文本输入）
-6. 如果有 PCB：列出主要功能模块（文本输入，逗号分隔）
+5. 主控芯片 — 如果从源码（如 `platformio.ini`、`#include` 头文件）可推断，预填后确认
+6. 主要功能模块 — 如果从源码结构可推断，列出后让用户确认/修改
+7. BOM 数据 — 如果 `SRC/` 中已读取到 BOM 文件，自动使用；否则询问用户
 
-### 可选信息
+### 不再需要的信息
 
-7. BOM 数据（可稍后提供）
-8. 特殊展示需求（文本输入）
+- ~~图片清单~~ — 已通过扫描自动获取
+- ~~源码目录结构~~ — 已通过读取 `code/` 自动获取
+- ~~BOM 手动输入~~ — 已通过读取 `SRC/` 自动获取
 
 ## 输出流程
 
-### 1. 生成 HTML
+### 1. 扫描和读取文件
 
-根据收集的信息和 SKILL.md 中的模板，生成完整的 HTML body 内容。
+- 使用 Glob 扫描 `img/`、`code/`、`SRC/` 文件夹
+- 使用 Read 读取 `code/` 中的关键源码文件（main.cpp, config.h, platformio.ini 等）
+- 使用 Read 读取 `SRC/` 中的 BOM 文件（.csv/.xlsx），解析为表格数据
+- 使用 Read 读取 `SRC/` 中的网表文件（.enet），解析 JSON 数据
 
-### 2. 写入文件
+### 2. 匹配图片
 
-将 HTML 写入 `index.html` 文件。
+根据 `img/` 中图片文件名的文字描述，按关键词规则自动匹配到对应 section。输出匹配结果供用户确认。
 
-### 3. 输出图片清单
+### 3. 收集信息
 
-向用户提供图片准备清单，格式如下：
+基于已读取的文件内容，通过 AskUserQuestion 仅询问缺失信息。已从文件获取的信息（如 BOM 数据、源码结构、项目能力）自动填入，不再重复提问。
+
+### 4. 分段生成 HTML
+
+**不要一次性生成整个 HTML**。按以下顺序逐段生成并写入 `index.html`：
+
+1. 写入外层 wrapper 开始标签（`<div style="color-scheme:light;...">` + `<div style="max-width:1100px;...">`）
+2. 逐个 section 生成并追加：Hero → 组成图 → 功能介绍 → 硬件详解 → 3D外壳 → BOM → 快速开始 → 源码 → 链接
+3. 写入外层 wrapper 闭合标签（`</div></div>`）
+
+每次追加时确保与已有内容之间无空行。
+
+### 5. 输出使用报告
+
+向用户提供图片使用报告，格式如下：
 
 ```
-请准备以下图片并放入 img/ 文件夹：
+本次生成使用了以下资源：
 
-[必填]
-1. hero.png — 产品主图/渲染图（建议尺寸 1200×600）
-2. composition.png — 项目组成/架构图（建议尺寸 1200×400）
-3. feature_1.png — 功能截图1（建议尺寸 600×400）
+[已匹配图片]
+✅ ESP32智能小车正面渲染图.png → Hero 主图
+✅ 项目组成架构图.png → 组成图
+✅ 蓝牙遥控功能展示.png → 功能介绍
 
-[有PCB时必填]
-4. pcb.png — PCB设计截图（建议尺寸 1200×600）
-5. schematic.png — 原理图截图（建议尺寸 1200×600）
+[已读取数据]
+✅ BOM_项目名称.csv → 已解析 28 个元器件，生成 BOM 表格
+✅ code/src/main.cpp → 已读取源码结构
 
-[有3D外壳时必填]
-6. 3d_front.png — 3D模型正面视图（建议尺寸 600×600）
-7. 3d_back.png — 3D模型背面视图（建议尺寸 600×600）
-8. assembly.png — 组装效果照片（建议尺寸 1200×600）
+[未匹配图片]
+⚠️ IMG_20240101.png — 未能识别用途，请用描述性文字重命名
 
-图片放入 img/ 文件夹后，刷新 index.html 即可看到效果。
+[缺失内容]
+❌ 硬件详解 — 未找到 PCB/原理图图片
 ```
 
-### 4. 提示后续操作
+### 6. 提示后续操作
 
 告知用户：
-- 将图片放入 `img/` 文件夹并按要求命名
-- 将项目源码放入 `code/` 文件夹
-- 如有原理图+PCB，将网表和 BOM 放入 `SRC/` 文件夹
-- 等待用户确认图片准备好后，可以进一步调整页面
+- 未匹配的图片可以重命名后重新运行 Skill
+- 可以调整已生成的 section 内容
+- 刷新 index.html 查看效果
 
 ## 常见错误
 
@@ -198,6 +224,10 @@ background: linear-gradient(135deg, var(--primary), var(--secondary))
 | 生成完整的 HTML 文档 | 只生成 body 内容 |
 | 在 HTML 中留空行 | 移除所有空行 |
 | 使用 `<br>` 标签换行 | 使用 `<div>` 或 `line-height` 控制行距 |
+| 一次性生成整个 HTML 写入文件 | 分段生成，逐个 section 追加写入 |
+| 未读取用户文件就开始生成 | 先扫描读取 `img/`、`code/`、`SRC/`，再开始生成 |
+| 使用占位符图片名（如 `hero.png`） | 使用 `img/` 下实际文件的真实文件名 |
+| 手动输入 BOM 数据 | 从 `SRC/` 中读取 BOM 文件自动解析 |
 
 ## 不要修改
 
